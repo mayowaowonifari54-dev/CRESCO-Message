@@ -27,7 +27,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
-        context.go('/onboarding/intro');
+        context.go('/welcome');
       }
     });
   }
