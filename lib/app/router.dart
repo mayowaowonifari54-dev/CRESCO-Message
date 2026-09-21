@@ -14,6 +14,7 @@ import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../features/auth/presentation/screens/phone_signup_screen.dart';
 import '../features/auth/presentation/screens/account_setup_screen.dart';
+import '../features/auth/presentation/screens/account_complete_screen.dart';
 
 /// Central navigation configuration for CRESCO Message.
 ///
@@ -111,6 +112,25 @@ final GoRouter crescoRouter = GoRouter(
           },
         ),
 
+        GoRoute(
+  path: 'account-complete',
+  builder: (BuildContext context, GoRouterState state) {
+    final crescoId = state.extra as String?;
+
+    if (crescoId == null || crescoId.isEmpty) {
+      return const Scaffold(
+        body: Center(
+          child: Text('CRESCO ID could not be loaded.'),
+        ),
+      );
+    }
+
+    return AccountCompleteScreen(
+      crescoId: crescoId,
+    );
+  },
+),
+
         // Existing login screen
         GoRoute(
           path: 'login',
@@ -133,6 +153,23 @@ final GoRouter crescoRouter = GoRouter(
     // -------------------------------------------------------------------------
     // MAIN APP PLACEHOLDERS
     // -------------------------------------------------------------------------
+    
+GoRoute(
+  path: '/home',
+  builder: (BuildContext context, GoRouterState state) {
+    return const Scaffold(
+      body: Center(
+        child: Text(
+          'CRESCO Message Home',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  },
+),
 
     GoRoute(
       path: '/chats',

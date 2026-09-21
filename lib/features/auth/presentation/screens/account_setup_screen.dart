@@ -73,6 +73,15 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
 
     final currentUser = FirebaseAuth.instance.currentUser;
 
+    // Diagnostic logging only.
+    debugPrint('========== CRESCO ACCOUNT SETUP DEBUG ==========');
+    debugPrint('Firebase currentUser: $currentUser');
+    debugPrint('Firebase UID: ${currentUser?.uid}');
+    debugPrint('Firebase email: ${currentUser?.email}');
+    debugPrint('Firebase phone: ${currentUser?.phoneNumber}');
+    debugPrint('Firebase email verified: ${currentUser?.emailVerified}');
+    debugPrint('=================================================');
+
     if (currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -127,8 +136,18 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
 
       if (!mounted) return;
 
-      context.go('/home');
-    } on FirebaseException catch (error) {
+      context.go(
+  '/auth/account-complete',
+  extra: crescoId,
+);
+    } on FirebaseException catch (error, stackTrace) {
+      debugPrint('========== FIREBASE EXCEPTION ==========');
+      debugPrint('Firebase error code: ${error.code}');
+      debugPrint('Firebase error message: ${error.message}');
+      debugPrint('Firebase error plugin: ${error.plugin}');
+      debugPrint('Firebase stack trace: $stackTrace');
+      debugPrint('=========================================');
+
       if (!mounted) return;
 
       setState(() {

@@ -30,6 +30,7 @@ class _EmailVerificationScreenState
   @override
   void initState() {
     super.initState();
+
     _initializeVerification();
   }
 
@@ -57,11 +58,41 @@ class _EmailVerificationScreenState
   }
 
   Future<void> _checkForEmailLink() async {
-    final currentLink = Uri.base.toString();
+    /*
+     * Firebase sends the user back to this page with query parameters
+     * such as:
+     *
+     * ?apiKey=...
+     * &oobCode=...
+     * &mode=signIn
+     *
+     * CRESCO also includes the email address in the callback URL so
+     * Firebase can complete passwordless email-link authentication.
+     */
+    final browserUri = Uri.base;
 
-    if (!_authService.isEmailSignInLink(currentLink)) {
+    final firebaseEmailLink = browserUri
+        .replace(
+          fragment: '',
+        )
+        .toString();
+
+    debugPrint(
+      'CRESCO Firebase email verification URL: $firebaseEmailLink',
+    );
+
+    final isFirebaseEmailLink =
+        _authService.isEmailSignInLink(firebaseEmailLink);
+
+    debugPrint(
+      'CRESCO Firebase email link detected: $isFirebaseEmailLink',
+    );
+
+    if (!isFirebaseEmailLink) {
       return;
     }
+
+    if (!mounted) return;
 
     setState(() {
       _isCheckingLink = true;
@@ -69,7 +100,17 @@ class _EmailVerificationScreenState
     });
 
     try {
-      final email = _pendingEmail;
+      /*
+       * First try to retrieve the email directly from the Firebase
+       * callback URL.
+       *
+       * If it is not present, fall back to the locally stored email.
+       */
+      String? email = browserUri.queryParameters['email'];
+
+      if (email == null || email.trim().isEmpty) {
+        email = _pendingEmail;
+      }
 
       if (email == null || email.trim().isEmpty) {
         throw FirebaseAuthException(
@@ -79,9 +120,23 @@ class _EmailVerificationScreenState
         );
       }
 
-      await _authService.signInWithEmailLink(
+      email = email.trim();
+
+      debugPrint(
+        'CRESCO Firebase sign-in starting for: $email',
+      );
+
+      final credential = await _authService.signInWithEmailLink(
         email: email,
-        emailLink: currentLink,
+        emailLink: firebaseEmailLink,
+      );
+
+      debugPrint(
+        'CRESCO Firebase sign-in successful.',
+      );
+
+      debugPrint(
+        'CRESCO Firebase UID: ${credential.user?.uid}',
       );
 
       if (!mounted) return;
@@ -97,15 +152,34 @@ class _EmailVerificationScreenState
 
       if (!mounted) return;
 
+      /*
+       * Firebase authentication is complete here.
+       *
+       * Account Setup is the next stage. It will use
+       * FirebaseAuth.instance.currentUser to create the
+       * CRESCO profile and CRESCO ID.
+       */
       context.go('/auth/account-setup');
     } on FirebaseAuthException catch (error) {
+      debugPrint(
+        'CRESCO Firebase verification failed: ${error.code}',
+      );
+
+      debugPrint(
+        'CRESCO Firebase error: ${error.message}',
+      );
+
       if (!mounted) return;
 
       setState(() {
         _isCheckingLink = false;
         _errorMessage = _friendlyFirebaseError(error);
       });
-    } catch (_) {
+    } catch (error) {
+      debugPrint(
+        'CRESCO unexpected verification error: $error',
+      );
+
       if (!mounted) return;
 
       setState(() {
@@ -116,7 +190,9 @@ class _EmailVerificationScreenState
     }
   }
 
-  String _friendlyFirebaseError(FirebaseAuthException error) {
+  String _friendlyFirebaseError(
+    FirebaseAuthException error,
+  ) {
     switch (error.code) {
       case 'invalid-action-code':
         return 'This verification link is invalid or has already been used.';
@@ -135,6 +211,12 @@ class _EmailVerificationScreenState
 
       case 'invalid-credential':
         return 'This verification link could not be accepted. Please request a new link.';
+
+      case 'network-request-failed':
+        return 'A network error occurred. Please check your connection and try again.';
+
+      case 'operation-not-allowed':
+        return 'Email link sign-in is not enabled in Firebase Authentication.';
 
       default:
         return error.message ??
@@ -321,9 +403,7 @@ class _EmailVerificationScreenState
             fontWeight: FontWeight.w800,
           ),
         ),
-
         const SizedBox(height: 12),
-
         const Text(
           'We sent you a secure sign-in link. Open it to verify your email and continue.',
           textAlign: TextAlign.center,
@@ -333,10 +413,8 @@ class _EmailVerificationScreenState
             height: 1.5,
           ),
         ),
-
         if (_pendingEmail != null) ...[
           const SizedBox(height: 18),
-
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 16,
@@ -455,7 +533,6 @@ class _VerificationArtwork extends StatelessWidget {
               color: CrescoColors.primary.withValues(alpha: 0.06),
             ),
           ),
-
           Container(
             width: 104,
             height: 104,
@@ -476,7 +553,6 @@ class _VerificationArtwork extends StatelessWidget {
               size: 48,
             ),
           ),
-
           Positioned(
             top: 10,
             right: 18,
@@ -485,7 +561,6 @@ class _VerificationArtwork extends StatelessWidget {
               color: iconColor,
             ),
           ),
-
           Positioned(
             bottom: 18,
             left: 10,
@@ -494,7 +569,6 @@ class _VerificationArtwork extends StatelessWidget {
               color: CrescoColors.secondary,
             ),
           ),
-
           if (checking)
             const Positioned(
               bottom: 0,

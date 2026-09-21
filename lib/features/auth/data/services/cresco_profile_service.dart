@@ -13,12 +13,17 @@ class CrescoProfileService {
   CollectionReference<Map<String, dynamic>> get _profiles =>
       _firestore.collection('cresco_profiles');
 
+  CollectionReference<Map<String, dynamic>> get _crescoIds =>
+      _firestore.collection('cresco_ids');
+
   Future<String> createProfile({
     required User user,
     required String displayName,
     required DateTime dateOfBirth,
   }) async {
-    final existingProfile = await _profiles.doc(user.uid).get();
+    final profileReference = _profiles.doc(user.uid);
+
+    final existingProfile = await profileReference.get();
 
     if (existingProfile.exists) {
       final existingData = existingProfile.data();
@@ -36,58 +41,95 @@ class CrescoProfileService {
     }
 
     final age = _calculateAge(dateOfBirth);
-
     final ageCategory = _getAgeCategory(age);
 
-    final crescoId = await _generateUniqueCrescoId();
+    String? reservedCrescoId;
+
+    for (var attempt = 0; attempt < 10; attempt++) {
+      final crescoId = _generateCrescoId();
+      final idReference = _crescoIds.doc(crescoId);
+
+      try {
+        /*
+         * This is intentionally a normal set().
+         *
+         * The Firestore rules allow CREATE but not UPDATE for
+         * cresco_ids. Therefore an existing CRESCO ID cannot be
+         * overwritten by another account.
+         */
+        await idReference.set({
+          'crescoId': crescoId,
+          'uid': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        reservedCrescoId = crescoId;
+        break;
+      } on FirebaseException catch (error) {
+        /*
+         * Permission denied here means the generated ID could not
+         * be created. Generate another ID and try again.
+         */
+        if (error.code == 'permission-denied') {
+          continue;
+        }
+
+        rethrow;
+      }
+    }
+
+    if (reservedCrescoId == null) {
+      throw StateError(
+        'Unable to generate a unique CRESCO ID. Please try again.',
+      );
+    }
 
     final now = FieldValue.serverTimestamp();
 
-    await _profiles.doc(user.uid).set({
-      'uid': user.uid,
-      'crescoId': crescoId,
-      'displayName': displayName.trim(),
-      'email': user.email,
-      'phoneNumber': user.phoneNumber,
-      'dateOfBirth': Timestamp.fromDate(dateOfBirth),
-      'age': age,
-      'ageCategory': ageCategory,
-      'guardianRequired': age < 20,
-      'guardianStatus': age < 20 ? 'required' : 'not_required',
-      'profileComplete': age >= 20,
-      'createdAt': now,
-      'updatedAt': now,
-    });
+    try {
+      await profileReference.set({
+        'uid': user.uid,
+        'crescoId': reservedCrescoId,
+        'displayName': displayName.trim(),
+        'email': user.email,
+        'phoneNumber': user.phoneNumber,
+        'dateOfBirth': Timestamp.fromDate(dateOfBirth),
+        'age': age,
+        'ageCategory': ageCategory,
+        'guardianRequired': age < 20,
+        'guardianStatus': age < 20 ? 'required' : 'not_required',
+        'profileComplete': age >= 20,
+        'createdAt': now,
+        'updatedAt': now,
+      });
 
-    return crescoId;
+      return reservedCrescoId;
+    } catch (error) {
+      /*
+       * If profile creation fails after the ID was reserved,
+       * attempt to clean up the reservation.
+       */
+      try {
+        await _crescoIds.doc(reservedCrescoId).delete();
+      } catch (_) {
+        // Ignore cleanup failure.
+      }
+
+      rethrow;
+    }
   }
 
-  Future<String> _generateUniqueCrescoId() async {
+  String _generateCrescoId() {
     const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     final random = Random.secure();
 
-    for (var attempt = 0; attempt < 10; attempt++) {
-      final code = List.generate(
-        8,
-        (_) => characters[random.nextInt(characters.length)],
-      ).join();
+    final code = List.generate(
+      8,
+      (_) => characters[random.nextInt(characters.length)],
+    ).join();
 
-      final crescoId = 'CR-$code';
-
-      final existing = await _profiles
-          .where('crescoId', isEqualTo: crescoId)
-          .limit(1)
-          .get();
-
-      if (existing.docs.isEmpty) {
-        return crescoId;
-      }
-    }
-
-    throw StateError(
-      'Unable to generate a unique CRESCO ID. Please try again.',
-    );
+    return 'CR-$code';
   }
 
   int _calculateAge(DateTime dateOfBirth) {
@@ -95,7 +137,8 @@ class CrescoProfileService {
 
     var age = today.year - dateOfBirth.year;
 
-    final birthdayHasPassed = today.month > dateOfBirth.month ||
+    final birthdayHasPassed =
+        today.month > dateOfBirth.month ||
         (today.month == dateOfBirth.month &&
             today.day >= dateOfBirth.day);
 

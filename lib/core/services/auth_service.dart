@@ -15,24 +15,20 @@ class AuthService {
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  // ===========================================================================
-  // EMAIL LINK AUTHENTICATION
-  // ===========================================================================
-
   Future<void> sendEmailSignInLink({
     required String email,
   }) async {
     final normalizedEmail = email.trim();
 
-    /*
-     * During local Flutter Web development, the verification route lives
-     * inside the Flutter application itself.
-     *
-     * We use the current browser origin so the verification link returns
-     * to the same CRESCO application regardless of the development port.
-     */
+    if (normalizedEmail.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'invalid-email',
+        message: 'Please enter a valid email address.',
+      );
+    }
+
     final actionCodeSettings = ActionCodeSettings(
-      url: _emailVerificationReturnUrl(),
+      url: _emailVerificationReturnUrl(normalizedEmail),
       handleCodeInApp: true,
     );
 
@@ -41,13 +37,6 @@ class AuthService {
       actionCodeSettings: actionCodeSettings,
     );
 
-    /*
-     * Store the email locally.
-     *
-     * Firebase requires the email address to be supplied again when
-     * completing an email-link sign-in. We deliberately do not put the
-     * email address into the URL.
-     */
     final preferences = await SharedPreferences.getInstance();
 
     await preferences.setString(
@@ -56,29 +45,30 @@ class AuthService {
     );
   }
 
-  String _emailVerificationReturnUrl() {
+  String _emailVerificationReturnUrl(String email) {
     if (kIsWeb) {
       final currentUri = Uri.base;
 
-      return currentUri
-          .replace(
-            path: '/auth/signup/email/verification',
-            query: '',
-            fragment: '',
-          )
-          .toString();
+      final returnUri = currentUri.replace(
+        path: '/auth/signup/email/verification',
+        queryParameters: <String, String>{
+          'email': email,
+        },
+        fragment: '',
+      );
+
+      return returnUri.toString();
     }
 
-    /*
-     * Mobile configuration will be handled separately when the native
-     * email-link authentication flow is implemented.
-     */
-    return 'https://cresco-message.firebaseapp.com/finishSignIn';
+    return Uri(
+      scheme: 'https',
+      host: 'cresco-message.firebaseapp.com',
+      path: '/finishSignIn',
+      queryParameters: <String, String>{
+        'email': email,
+      },
+    ).toString();
   }
-
-  // ===========================================================================
-  // PENDING EMAIL
-  // ===========================================================================
 
   Future<String?> getPendingEmail() async {
     final preferences = await SharedPreferences.getInstance();
@@ -92,17 +82,9 @@ class AuthService {
     await preferences.remove(_pendingEmailKey);
   }
 
-  // ===========================================================================
-  // EMAIL LINK DETECTION
-  // ===========================================================================
-
   bool isEmailSignInLink(String link) {
     return _auth.isSignInWithEmailLink(link);
   }
-
-  // ===========================================================================
-  // COMPLETE EMAIL LINK SIGN-IN
-  // ===========================================================================
 
   Future<UserCredential> signInWithEmailLink({
     required String email,
@@ -117,10 +99,6 @@ class AuthService {
 
     return credential;
   }
-
-  // ===========================================================================
-  // SIGN OUT
-  // ===========================================================================
 
   Future<void> signOut() async {
     await _auth.signOut();
