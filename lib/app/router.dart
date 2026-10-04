@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/services/app_auth_state.dart';
+
 import '../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../features/onboarding/presentation/screens/onboarding_intro_screen.dart';
 import '../features/onboarding/presentation/screens/onboarding_privacy_screen.dart';
@@ -15,12 +17,73 @@ import '../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../features/auth/presentation/screens/phone_signup_screen.dart';
 import '../features/auth/presentation/screens/account_setup_screen.dart';
 import '../features/auth/presentation/screens/account_complete_screen.dart';
+import '../features/auth/presentation/screens/phone_verification_screen.dart';
+import '../features/auth/presentation/screens/google_sign_in_screen.dart';
 
 /// Central navigation configuration for CRESCO Message.
 ///
 /// Routes are defined here so navigation remains centralized and predictable.
 final GoRouter crescoRouter = GoRouter(
   initialLocation: '/',
+
+  // Re-evaluate redirects whenever authentication/profile state changes.
+  refreshListenable: AppAuthState.instance,
+
+  // ---------------------------------------------------------------------------
+  // AUTHENTICATION / PROFILE STATE REDIRECT
+  // ---------------------------------------------------------------------------
+
+  redirect: (BuildContext context, GoRouterState state) {
+    final authState = AppAuthState.instance;
+    final location = state.uri.path;
+
+    // Firebase is still restoring/checking the authentication session.
+    // Do not redirect while the state is unknown.
+    if (authState.isLoading) {
+      return null;
+    }
+
+    final isMainAppRoute =
+        location == '/home' ||
+        location == '/chats' ||
+        location == '/contacts' ||
+        location == '/emergency' ||
+        location == '/profile';
+
+    final isAuthRoute = location.startsWith('/auth');
+
+    // -------------------------------------------------------------------------
+    // SIGNED OUT
+    // -------------------------------------------------------------------------
+
+    // A signed-out user cannot access the main application.
+    if (authState.isSignedOut && isMainAppRoute) {
+      return '/auth';
+    }
+
+    // -------------------------------------------------------------------------
+    // PROFILE COMPLETE
+    // -------------------------------------------------------------------------
+
+    // A user who already has a completed CRESCO profile does not need to
+    // go through authentication/account setup again.
+    if (authState.isProfileComplete && isAuthRoute) {
+      return '/home';
+    }
+
+    // -------------------------------------------------------------------------
+    // PROFILE INCOMPLETE
+    // -------------------------------------------------------------------------
+
+    // A signed-in user whose CRESCO profile is incomplete must complete
+    // account setup before entering the main application.
+    if (authState.isProfileIncomplete && isMainAppRoute) {
+      return '/auth/account-setup';
+    }
+
+    // No redirect required.
+    return null;
+  },
 
   routes: <RouteBase>[
     // -------------------------------------------------------------------------
@@ -80,7 +143,10 @@ final GoRouter crescoRouter = GoRouter(
         return const AuthScreen();
       },
       routes: <RouteBase>[
-        // Email signup
+        // ---------------------------------------------------------------------
+        // EMAIL SIGNUP
+        // ---------------------------------------------------------------------
+
         GoRoute(
           path: 'signup/email',
           builder: (BuildContext context, GoRouterState state) {
@@ -88,7 +154,10 @@ final GoRouter crescoRouter = GoRouter(
           },
         ),
 
-        // Email verification
+        // ---------------------------------------------------------------------
+        // EMAIL VERIFICATION
+        // ---------------------------------------------------------------------
+
         GoRoute(
           path: 'signup/email/verification',
           builder: (BuildContext context, GoRouterState state) {
@@ -96,7 +165,10 @@ final GoRouter crescoRouter = GoRouter(
           },
         ),
 
-        // Phone signup
+        // ---------------------------------------------------------------------
+        // PHONE SIGNUP
+        // ---------------------------------------------------------------------
+
         GoRoute(
           path: 'signup/phone',
           builder: (BuildContext context, GoRouterState state) {
@@ -104,7 +176,47 @@ final GoRouter crescoRouter = GoRouter(
           },
         ),
 
-        // CRESCO account setup
+        // ---------------------------------------------------------------------
+        // PHONE VERIFICATION
+        // ---------------------------------------------------------------------
+
+        GoRoute(
+          path: 'signup/phone/verification',
+          builder: (BuildContext context, GoRouterState state) {
+            final verificationData =
+                state.extra as PhoneVerificationData?;
+
+            if (verificationData == null) {
+              return const Scaffold(
+                body: Center(
+                  child: Text(
+                    'Phone verification session could not be loaded.',
+                  ),
+                ),
+              );
+            }
+
+            return PhoneVerificationScreen(
+              verificationData: verificationData,
+            );
+          },
+        ),
+
+        // ---------------------------------------------------------------------
+        // GOOGLE SIGNUP
+        // ---------------------------------------------------------------------
+
+        GoRoute(
+          path: 'signup/google',
+          builder: (BuildContext context, GoRouterState state) {
+            return const GoogleSignInScreen();
+          },
+        ),
+
+        // ---------------------------------------------------------------------
+        // CRESCO ACCOUNT SETUP
+        // ---------------------------------------------------------------------
+
         GoRoute(
           path: 'account-setup',
           builder: (BuildContext context, GoRouterState state) {
@@ -112,32 +224,45 @@ final GoRouter crescoRouter = GoRouter(
           },
         ),
 
+        // ---------------------------------------------------------------------
+        // ACCOUNT COMPLETE
+        // ---------------------------------------------------------------------
+
         GoRoute(
-  path: 'account-complete',
-  builder: (BuildContext context, GoRouterState state) {
-    final crescoId = state.extra as String?;
+          path: 'account-complete',
+          builder: (BuildContext context, GoRouterState state) {
+            final crescoId = state.extra as String?;
 
-    if (crescoId == null || crescoId.isEmpty) {
-      return const Scaffold(
-        body: Center(
-          child: Text('CRESCO ID could not be loaded.'),
+            if (crescoId == null || crescoId.isEmpty) {
+              return const Scaffold(
+                body: Center(
+                  child: Text(
+                    'CRESCO ID could not be loaded.',
+                  ),
+                ),
+              );
+            }
+
+            return AccountCompleteScreen(
+              crescoId: crescoId,
+            );
+          },
         ),
-      );
-    }
 
-    return AccountCompleteScreen(
-      crescoId: crescoId,
-    );
-  },
-),
+        // ---------------------------------------------------------------------
+        // LOGIN
+        // ---------------------------------------------------------------------
 
-        // Existing login screen
         GoRoute(
           path: 'login',
           builder: (BuildContext context, GoRouterState state) {
             return const LoginScreen();
           },
         ),
+
+        // ---------------------------------------------------------------------
+        // FORGOT PASSWORD
+        // ---------------------------------------------------------------------
 
         // Kept temporarily until the passwordless login/recovery flow
         // is redesigned.
@@ -153,23 +278,23 @@ final GoRouter crescoRouter = GoRouter(
     // -------------------------------------------------------------------------
     // MAIN APP PLACEHOLDERS
     // -------------------------------------------------------------------------
-    
-GoRoute(
-  path: '/home',
-  builder: (BuildContext context, GoRouterState state) {
-    return const Scaffold(
-      body: Center(
-        child: Text(
-          'CRESCO Message Home',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
+
+    GoRoute(
+      path: '/home',
+      builder: (BuildContext context, GoRouterState state) {
+        return const Scaffold(
+          body: Center(
+            child: Text(
+              'CRESCO Message Home',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-  },
-),
+        );
+      },
+    ),
 
     GoRoute(
       path: '/chats',
