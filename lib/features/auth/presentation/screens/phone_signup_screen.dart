@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -12,515 +16,481 @@ class PhoneSignupScreen extends StatefulWidget {
   State<PhoneSignupScreen> createState() => _PhoneSignupScreenState();
 }
 
-class _PhoneSignupScreenState extends State<PhoneSignupScreen> {
+class _PhoneSignupScreenState extends State<PhoneSignupScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
   final TextEditingController _phoneController = TextEditingController();
 
-  CountryCode _selectedCountry = _countries.first;
+  String _selectedCountryCode = '+234';
+  String _selectedCountryName = 'Nigeria';
+  bool _isSendingCode = false;
 
-  static const List<CountryCode> _countries = [
-    CountryCode(
-      flag: '🇳🇬',
+  final List<PhoneCountry> _countries = const <PhoneCountry>[
+    PhoneCountry(
       name: 'Nigeria',
       code: '+234',
-      format: 'XXX XXX XXXX',
-      maxDigits: 10,
+      localDigits: 10,
+      flag: '🇳🇬',
     ),
-    CountryCode(
-      flag: '🇺🇸',
+    PhoneCountry(
       name: 'United States',
       code: '+1',
-      format: '(XXX) XXX-XXXX',
-      maxDigits: 10,
+      localDigits: 10,
+      flag: '🇺🇸',
     ),
-    CountryCode(
-      flag: '🇨🇦',
+    PhoneCountry(
       name: 'Canada',
       code: '+1',
-      format: '(XXX) XXX-XXXX',
-      maxDigits: 10,
+      localDigits: 10,
+      flag: '🇨🇦',
     ),
-    CountryCode(
-      flag: '🇬🇧',
+    PhoneCountry(
       name: 'United Kingdom',
       code: '+44',
-      format: 'XXXX XXX XXXX',
-      maxDigits: 10,
+      localDigits: 10,
+      flag: '🇬🇧',
     ),
-    CountryCode(
-      flag: '🇫🇷',
+    PhoneCountry(
       name: 'France',
       code: '+33',
-      format: 'X XX XX XX XX',
-      maxDigits: 9,
+      localDigits: 9,
+      flag: '🇫🇷',
     ),
-    CountryCode(
-      flag: '🇩🇪',
+    PhoneCountry(
       name: 'Germany',
       code: '+49',
-      format: 'XXX XXXXXXXX',
-      maxDigits: 11,
+      localDigits: 10,
+      flag: '🇩🇪',
     ),
-    CountryCode(
-      flag: '🇿🇦',
+    PhoneCountry(
       name: 'South Africa',
       code: '+27',
-      format: 'XX XXX XXXX',
-      maxDigits: 9,
+      localDigits: 9,
+      flag: '🇿🇦',
     ),
-    CountryCode(
-      flag: '🇬🇭',
+    PhoneCountry(
       name: 'Ghana',
       code: '+233',
-      format: 'XX XXX XXXX',
-      maxDigits: 9,
+      localDigits: 9,
+      flag: '🇬🇭',
     ),
-    CountryCode(
-      flag: '🇰🇪',
+    PhoneCountry(
       name: 'Kenya',
       code: '+254',
-      format: 'XXX XXX XXX',
-      maxDigits: 9,
+      localDigits: 9,
+      flag: '🇰🇪',
     ),
-    CountryCode(
-      flag: '🇦🇪',
+    PhoneCountry(
       name: 'United Arab Emirates',
       code: '+971',
-      format: 'XX XXX XXXX',
-      maxDigits: 9,
+      localDigits: 9,
+      flag: '🇦🇪',
     ),
-    CountryCode(
-      flag: '🇮🇳',
+    PhoneCountry(
       name: 'India',
       code: '+91',
-      format: 'XXXXX XXXXX',
-      maxDigits: 10,
+      localDigits: 10,
+      flag: '🇮🇳',
     ),
-    CountryCode(
-      flag: '🇦🇺',
+    PhoneCountry(
       name: 'Australia',
       code: '+61',
-      format: 'XXX XXX XXX',
-      maxDigits: 9,
+      localDigits: 9,
+      flag: '🇦🇺',
     ),
-    CountryCode(
-      flag: '🇯🇵',
+    PhoneCountry(
       name: 'Japan',
       code: '+81',
-      format: 'XX XXXX XXXX',
-      maxDigits: 10,
+      localDigits: 10,
+      flag: '🇯🇵',
     ),
-    CountryCode(
-      flag: '🇧🇷',
+    PhoneCountry(
       name: 'Brazil',
       code: '+55',
-      format: '(XX) XXXXX-XXXX',
-      maxDigits: 11,
+      localDigits: 11,
+      flag: '🇧🇷',
     ),
-    CountryCode(
-      flag: '🇳🇱',
+    PhoneCountry(
       name: 'Netherlands',
       code: '+31',
-      format: 'X XXXXXXXX',
-      maxDigits: 9,
+      localDigits: 9,
+      flag: '🇳🇱',
     ),
   ];
 
   @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    )..repeat();
+  }
+
+  @override
   void dispose() {
+    _controller.dispose();
     _phoneController.dispose();
     super.dispose();
   }
 
-  Future<void> _showCountryCodePicker() async {
-    final selected = await showModalBottomSheet<CountryCode>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) {
-        final height = MediaQuery.of(context).size.height * 0.65;
-
-        return Container(
-          height: height,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(28),
-            ),
-          ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                const SizedBox(height: 12),
-                Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.black12,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Select country',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      12,
-                      4,
-                      12,
-                      20,
-                    ),
-                    itemCount: _countries.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: 2),
-                    itemBuilder: (context, index) {
-                      final country = _countries[index];
-
-                      final isSelected =
-                          country.code == _selectedCountry.code &&
-                          country.name == _selectedCountry.name;
-
-                      return Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        child: ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          tileColor: isSelected
-                              ? CrescoColors.primary.withValues(
-                                  alpha: 0.08,
-                                )
-                              : Colors.transparent,
-                          leading: Text(
-                            country.flag,
-                            style: const TextStyle(
-                              fontSize: 28,
-                            ),
-                          ),
-                          title: Text(
-                            country.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                          subtitle: Text(
-                            country.format,
-                            style: const TextStyle(
-                              color: Color(0xFF64748B),
-                              fontSize: 12,
-                            ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                country.code,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF475569),
-                                ),
-                              ),
-                              if (isSelected) ...[
-                                const SizedBox(width: 10),
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: CrescoColors.primary,
-                                ),
-                              ],
-                            ],
-                          ),
-                          onTap: () {
-                            Navigator.of(context).pop(country);
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  PhoneCountry get _selectedCountry {
+    return _countries.firstWhere(
+      (PhoneCountry country) =>
+          country.code == _selectedCountryCode &&
+          country.name == _selectedCountryName,
     );
-
-    if (selected != null && mounted) {
-      setState(() {
-        _selectedCountry = selected;
-        _phoneController.clear();
-      });
-    }
   }
 
-  String _formatPhoneNumber(String value) {
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-
-    final limited = digits.length > _selectedCountry.maxDigits
-        ? digits.substring(0, _selectedCountry.maxDigits)
-        : digits;
-
-    switch (_selectedCountry.name) {
-      case 'Nigeria':
-        return _formatGroups(limited, [3, 3, 4]);
-
-      case 'United States':
-      case 'Canada':
-        return _formatUsCanada(limited);
-
-      case 'United Kingdom':
-        return _formatGroups(limited, [4, 3, 3]);
-
-      case 'France':
-        return _formatGroups(limited, [1, 2, 2, 2, 2]);
-
-      case 'Germany':
-        return _formatGroups(limited, [3, 8]);
-
-      case 'South Africa':
-        return _formatGroups(limited, [2, 3, 4]);
-
-      case 'Ghana':
-        return _formatGroups(limited, [2, 3, 4]);
-
-      case 'Kenya':
-        return _formatGroups(limited, [3, 3, 3]);
-
-      case 'United Arab Emirates':
-        return _formatGroups(limited, [2, 3, 4]);
-
-      case 'India':
-        return _formatGroups(limited, [5, 5]);
-
-      case 'Australia':
-        return _formatGroups(limited, [3, 3, 3]);
-
-      case 'Japan':
-        return _formatGroups(limited, [2, 4, 4]);
-
-      case 'Brazil':
-        return _formatBrazil(limited);
-
-      case 'Netherlands':
-        return _formatGroups(limited, [1, 8]);
-
-      default:
-        return limited;
-    }
-  }
-
-  String _formatGroups(String digits, List<int> groups) {
-    final parts = <String>[];
-    var position = 0;
-
-    for (final groupLength in groups) {
-      if (position >= digits.length) {
-        break;
-      }
-
-      final end = (position + groupLength).clamp(
-        0,
-        digits.length,
-      );
-
-      parts.add(digits.substring(position, end));
-      position = end;
-    }
-
-    return parts.join(' ');
-  }
-
-  String _formatUsCanada(String digits) {
-    if (digits.isEmpty) {
-      return '';
-    }
-
-    if (digits.length <= 3) {
-      return '($digits';
-    }
-
-    if (digits.length <= 6) {
-      return '(${digits.substring(0, 3)}) '
-          '${digits.substring(3)}';
-    }
-
-    return '(${digits.substring(0, 3)}) '
-        '${digits.substring(3, 6)}-'
-        '${digits.substring(6)}';
-  }
-
-  String _formatBrazil(String digits) {
-    if (digits.isEmpty) {
-      return '';
-    }
-
-    if (digits.length <= 2) {
-      return '($digits';
-    }
-
-    if (digits.length <= 7) {
-      return '(${digits.substring(0, 2)}) '
-          '${digits.substring(2)}';
-    }
-
-    return '(${digits.substring(0, 2)}) '
-        '${digits.substring(2, 7)}-'
-        '${digits.substring(7)}';
-  }
-
-  void _onPhoneChanged(String value) {
-    final formatted = _formatPhoneNumber(value);
-
-    if (formatted != value) {
-      _phoneController.value = TextEditingValue(
-        text: formatted,
-        selection: TextSelection.collapsed(
-          offset: formatted.length,
-        ),
-      );
-    }
-  }
-
-  void _continue() {
+  String _getE164PhoneNumber() {
     final digits = _phoneController.text.replaceAll(
       RegExp(r'\D'),
       '',
     );
 
-    if (digits.length != _selectedCountry.maxDigits) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Enter a valid ${_selectedCountry.name} phone number.',
-          ),
-        ),
+    return '$_selectedCountryCode$digits';
+  }
+
+  Future<void> _continue() async {
+    if (_isSendingCode) return;
+
+    final digits = _phoneController.text.replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+
+    if (digits.isEmpty) {
+      _showMessage('Please enter your phone number.');
+      return;
+    }
+
+    final expectedDigits = _selectedCountry.localDigits;
+
+    if (digits.length != expectedDigits) {
+      _showMessage(
+        'Please enter a valid $_selectedCountryName phone number.',
       );
       return;
     }
 
+    final phoneNumber = _getE164PhoneNumber();
+
+    setState(() {
+      _isSendingCode = true;
+    });
+
+    try {
+      if (kIsWeb) {
+        final confirmationResult =
+            await FirebaseAuth.instance.signInWithPhoneNumber(
+          phoneNumber,
+        );
+
+        if (!mounted) return;
+
+        setState(() {
+          _isSendingCode = false;
+        });
+
+        context.push(
+          '/auth/signup/phone/verification',
+          extra: PhoneVerificationData(
+            phoneNumber: phoneNumber,
+            confirmationResult: confirmationResult,
+          ),
+        );
+
+        return;
+      }
+
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phoneNumber,
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          try {
+            await FirebaseAuth.instance.signInWithCredential(
+              credential,
+            );
+
+            if (!mounted) return;
+
+            context.go('/auth/account-setup');
+          } on FirebaseAuthException catch (error) {
+            if (!mounted) return;
+
+            _showFirebaseError(error);
+          }
+        },
+        verificationFailed: (FirebaseAuthException error) {
+          if (!mounted) return;
+
+          _showFirebaseError(error);
+        },
+        codeSent: (
+          String verificationId,
+          int? resendToken,
+        ) {
+          if (!mounted) return;
+
+          context.push(
+            '/auth/signup/phone/verification',
+            extra: PhoneVerificationData(
+              phoneNumber: phoneNumber,
+              verificationId: verificationId,
+              resendToken: resendToken,
+            ),
+          );
+        },
+        codeAutoRetrievalTimeout: (String verificationId) {
+          // The user can still manually enter the SMS code.
+        },
+      );
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+
+      _showFirebaseError(error);
+    } catch (error) {
+      if (!mounted) return;
+
+      _showMessage(
+        'We could not send the verification code. Please try again.',
+      );
+
+      debugPrint(
+        'Phone authentication error: $error',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSendingCode = false;
+        });
+      }
+    }
+  }
+
+  String _friendlyFirebaseError(FirebaseAuthException error) {
+    switch (error.code) {
+      case 'invalid-phone-number':
+        return 'The phone number is invalid.';
+
+      case 'operation-not-allowed':
+        return 'Phone authentication is not currently available for this Firebase project.';
+
+      case 'too-many-requests':
+        return 'Too many verification attempts. Please wait and try again later.';
+
+      case 'quota-exceeded':
+        return 'The phone verification limit has been reached. Please try again later.';
+
+      case 'captcha-check-failed':
+        return 'The security verification failed. Please try again.';
+
+      case 'app-not-authorized':
+        return 'This application is not authorized for Firebase phone authentication.';
+
+      case 'network-request-failed':
+        return 'A network error occurred. Please check your connection.';
+
+      default:
+        return error.message ??
+            'We could not send the verification code. Please try again.';
+    }
+  }
+
+  void _showFirebaseError(FirebaseAuthException error) {
+    debugPrint(
+      'Firebase phone auth error: ${error.code} — ${error.message}',
+    );
+
+    _showMessage(
+      _friendlyFirebaseError(error),
+    );
+  }
+
+  void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          'Phone verification for ${_selectedCountry.code} '
-          'will be connected shortly.',
-        ),
+        content: Text(message),
       ),
+    );
+  }
+
+  void _showCountryPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(
+              vertical: 12,
+            ),
+            children: _countries.map(
+              (PhoneCountry country) {
+                final isSelected =
+                    country.name == _selectedCountryName &&
+                    country.code == _selectedCountryCode;
+
+                return ListTile(
+                  leading: Text(
+                    country.flag,
+                    style: const TextStyle(
+                      fontSize: 24,
+                    ),
+                  ),
+                  title: Text(
+                    country.name,
+                    style: const TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${country.localDigits} digits',
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                  trailing: Text(
+                    country.code,
+                    style: const TextStyle(
+                      color: Color(0xFF475569),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  selected: isSelected,
+                  selectedTileColor:
+                      CrescoColors.primary.withValues(alpha: 0.08),
+                  onTap: () {
+                    setState(() {
+                      _selectedCountryCode = country.code;
+                      _selectedCountryName = country.name;
+                      _phoneController.clear();
+                    });
+
+                    Navigator.of(context).pop();
+                  },
+                );
+              },
+            ).toList(),
+          ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE8EEFC),
+      backgroundColor: const Color.fromARGB(255, 207, 220, 248),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                24,
-                20,
-                24,
-                28,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 20,
               ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 48,
+                  minHeight: constraints.maxHeight - 40,
                 ),
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        IconButton(
-                          onPressed: () => context.go('/auth'),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: Color(0xFF0F172A),
-                          ),
+                        _BackButton(
+                          onTap: () => context.pop(),
                         ),
                         const Spacer(),
-                        const CrescoBrand(
-                          compact: true,
-                        ),
-                        const Spacer(),
-                        const SizedBox(width: 48),
                       ],
+                    ),
+
+                    const SizedBox(height: 6),
+
+                    const CrescoBrand(
+                      showMotto: false,
                     ),
 
                     const SizedBox(height: 28),
 
-                    // Restored previous phone design artwork.
-                    const _PhoneArtwork(),
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) {
+                        final movement =
+                            math.sin(_controller.value * math.pi * 2) * 4;
 
-                    const SizedBox(height: 28),
+                        return Transform.translate(
+                          offset: Offset(0, movement),
+                          child: child,
+                        );
+                      },
+                      child: const _PhoneArtwork(),
+                    ),
+
+                    const SizedBox(height: 20),
 
                     const Text(
                       'Continue with Phone',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
                         color: Color(0xFF0F172A),
-                        letterSpacing: -0.7,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
                       ),
                     ),
 
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
 
                     const Text(
-                      'Enter your phone number and we’ll use it '
-                      'to verify your account.',
+                      'Enter your phone number and we’ll use it to verify your account.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 15,
-                        height: 1.5,
                         color: Color(0xFF64748B),
+                        fontSize: 14,
+                        height: 1.5,
                       ),
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
 
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: const Color(0xFFE2E8F0),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Phone number',
+                        style: const TextStyle(
+                          color: Color(0xFF334155),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x140F172A),
-                            blurRadius: 20,
-                            offset: Offset(0, 8),
-                          ),
-                        ],
                       ),
-                      child: Row(
-                        children: [
-                          InkWell(
-                            onTap: _showCountryCodePicker,
-                            borderRadius:
-                                const BorderRadius.horizontal(
-                              left: Radius.circular(18),
-                            ),
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 18,
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap:
+                                _isSendingCode ? null : _showCountryPicker,
+                            borderRadius: BorderRadius.circular(17),
+                            child: Ink(
+                              height: 58,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(17),
+                                border: Border.all(
+                                  color: const Color(0xFFDCE4F2),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -528,59 +498,121 @@ class _PhoneSignupScreenState extends State<PhoneSignupScreen> {
                                   Text(
                                     _selectedCountry.flag,
                                     style: const TextStyle(
-                                      fontSize: 22,
+                                      fontSize: 20,
                                     ),
                                   ),
                                   const SizedBox(width: 7),
                                   Text(
-                                    _selectedCountry.code,
+                                    _selectedCountryCode,
                                     style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
                                       color: Color(0xFF334155),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  const SizedBox(width: 3),
+                                  const SizedBox(width: 2),
                                   const Icon(
-                                    Icons
-                                        .keyboard_arrow_down_rounded,
-                                    size: 20,
+                                    Icons.keyboard_arrow_down_rounded,
                                     color: Color(0xFF64748B),
+                                    size: 20,
                                   ),
                                 ],
                               ),
                             ),
                           ),
+                        ),
 
-                          Container(
-                            width: 1,
-                            height: 30,
-                            color: const Color(0xFFE2E8F0),
+                        const SizedBox(width: 8),
+
+                        Expanded(
+                          child: TextField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.done,
+                            enabled: !_isSendingCode,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(
+                                _selectedCountry.localDigits,
+                              ),
+                            ],
+                            onSubmitted: (_) => _continue(),
+                            style: const TextStyle(
+                              color: Color(0xFF0F172A),
+                              fontSize: 15,
+                            ),
+                            decoration: InputDecoration(
+                              hintText:
+                                  '$_selectedCountry.localDigits-digit number',
+                              hintStyle: const TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 13,
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.phone_outlined,
+                                color: CrescoColors.primary,
+                                size: 21,
+                              ),
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 17,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(17),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFDCE4F2),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(17),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFDCE4F2),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(17),
+                                borderSide: const BorderSide(
+                                  color: CrescoColors.primary,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
                           ),
+                        ),
+                      ],
+                    ),
 
+                    const SizedBox(height: 14),
+
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFDCE4F2),
+                        ),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            color: CrescoColors.primary,
+                            size: 19,
+                          ),
+                          SizedBox(width: 10),
                           Expanded(
-                            child: TextField(
-                              controller: _phoneController,
-                              keyboardType:
-                                  TextInputType.phone,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9()\-\s]'),
-                                ),
-                              ],
-                              onChanged: _onPhoneChanged,
-                              decoration: InputDecoration(
-                                hintText:
-                                    _selectedCountry.format,
-                                hintStyle: const TextStyle(
-                                  color: Color(0xFF94A3B8),
-                                ),
-                                border: InputBorder.none,
-                                contentPadding:
-                                    const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 18,
-                                ),
+                            child: Text(
+                              'No password needed. CRESCO will verify your phone with a secure code.',
+                              style: TextStyle(
+                                color: Color(0xFF475569),
+                                fontSize: 12,
+                                height: 1.45,
                               ),
                             ),
                           ),
@@ -588,76 +620,70 @@ class _PhoneSignupScreenState extends State<PhoneSignupScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 14),
-
-                    const Text(
-                      'No password needed. CRESCO will verify your '
-                      'phone with a secure code.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.45,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 22),
 
                     SizedBox(
                       width: double.infinity,
-                      height: 54,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient:
-                              CrescoColors.brandGradient,
-                          borderRadius:
-                              BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x332563EB),
-                              blurRadius: 18,
-                              offset: Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: ElevatedButton(
-                          onPressed: _continue,
-                          style:
-                              ElevatedButton.styleFrom(
-                            backgroundColor:
-                                Colors.transparent,
-                            shadowColor:
-                                Colors.transparent,
-                            foregroundColor: Colors.white,
-                            shape:
-                                RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(16),
-                            ),
+                      height: 55,
+                      child: ElevatedButton(
+                        onPressed:
+                            _isSendingCode ? null : _continue,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: CrescoColors.primary,
+                          disabledBackgroundColor:
+                              CrescoColors.primary.withValues(
+                            alpha: 0.65,
                           ),
-                          child: const Text(
-                            'Continue',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          foregroundColor: Colors.white,
+                          disabledForegroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(17),
                           ),
                         ),
+                        child: _isSendingCode
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'Continue',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  SizedBox(width: 9),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 19,
+                                  ),
+                                ],
+                              ),
                       ),
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 20),
 
                     const Text(
                       'Private. Trusted. Connected.',
-                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF94A3B8),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
                         letterSpacing: 0.7,
-                        color: Color(0xFF64748B),
                       ),
                     ),
+
+                    const SizedBox(height: 8),
                   ],
                 ),
               ),
@@ -669,143 +695,149 @@ class _PhoneSignupScreenState extends State<PhoneSignupScreen> {
   }
 }
 
-class CountryCode {
-  const CountryCode({
-    required this.flag,
-    required this.name,
-    required this.code,
-    required this.format,
-    required this.maxDigits,
+// =============================================================================
+// BACK BUTTON
+// =============================================================================
+
+class _BackButton extends StatelessWidget {
+  const _BackButton({
+    required this.onTap,
   });
 
-  final String flag;
-  final String name;
-  final String code;
-  final String format;
-  final int maxDigits;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFFDCE4F2),
+            ),
+          ),
+          child: const Icon(
+            Icons.arrow_back_rounded,
+            color: Color(0xFF334155),
+            size: 21,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// Restored artwork style from the earlier phone screen.
+// =============================================================================
+// PHONE ARTWORK
+// =============================================================================
+
 class _PhoneArtwork extends StatelessWidget {
   const _PhoneArtwork();
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 180,
-      height: 150,
+      width: 235,
+      height: 175,
       child: Stack(
         alignment: Alignment.center,
         children: [
           Container(
-            width: 150,
-            height: 150,
+            width: 145,
+            height: 145,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  CrescoColors.primary.withValues(
-                    alpha: 0.18,
-                  ),
-                  CrescoColors.primary.withValues(
-                    alpha: 0.0,
-                  ),
+                  CrescoColors.primary.withValues(alpha: 0.14),
+                  CrescoColors.secondary.withValues(alpha: 0.05),
+                  Colors.transparent,
                 ],
               ),
             ),
           ),
 
-          // Main communication core.
+          Container(
+            width: 128,
+            height: 128,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: CrescoColors.primary.withValues(alpha: 0.12),
+                width: 1.5,
+              ),
+            ),
+          ),
+
           Container(
             width: 92,
             height: 92,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: CrescoColors.brandGradient,
+              border: Border.all(
+                color: CrescoColors.secondary.withValues(alpha: 0.12),
+                width: 1.5,
+              ),
+            ),
+          ),
+
+          Container(
+            width: 92,
+            height: 66,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFFDCE4F2),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: CrescoColors.primary.withValues(
-                    alpha: 0.25,
-                  ),
-                  blurRadius: 28,
+                  color: CrescoColors.primary.withValues(alpha: 0.12),
+                  blurRadius: 25,
                   spreadRadius: 2,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
-            child: const Center(
-              child: Icon(
-                Icons.phone_rounded,
-                color: Colors.white,
-                size: 40,
+            child: Center(
+              child: Container(
+                width: 56,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: CrescoColors.brandGradient,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.phone_rounded,
+                  color: Colors.white,
+                  size: 23,
+                ),
               ),
             ),
           ),
 
-          // Left message/check bubble.
           Positioned(
-            left: 4,
-            top: 34,
+            right: 27,
+            top: 30,
             child: Container(
-              width: 42,
-              height: 42,
+              width: 37,
+              height: 37,
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFFDCE4F2),
+                ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x1A0F172A),
-                    blurRadius: 14,
-                    offset: Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.check_rounded,
-                color: CrescoColors.primary,
-                size: 23,
-              ),
-            ),
-          ),
-
-          // Right security bubble.
-          Positioned(
-            right: 4,
-            top: 22,
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x1A0F172A),
-                    blurRadius: 14,
-                    offset: Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.lock_rounded,
-                color: CrescoColors.secondary,
-                size: 21,
-              ),
-            ),
-          ),
-
-          // Trust badge.
-          Positioned(
-            right: 24,
-            bottom: 16,
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x1A0F172A),
+                    color: Color(0x12000000),
                     blurRadius: 10,
                     offset: Offset(0, 4),
                   ),
@@ -814,27 +846,55 @@ class _PhoneArtwork extends StatelessWidget {
               child: const Icon(
                 Icons.verified_rounded,
                 color: CrescoColors.success,
-                size: 17,
+                size: 19,
+              ),
+            ),
+          ),
+
+          Positioned(
+            left: 27,
+            bottom: 28,
+            child: Container(
+              width: 37,
+              height: 37,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFFDCE4F2),
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x12000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.lock_outline_rounded,
+                color: CrescoColors.primary,
+                size: 18,
               ),
             ),
           ),
 
           const Positioned(
-            left: 30,
-            bottom: 20,
-            child: _GlowDot(size: 7),
+            left: 36,
+            top: 31,
+            child: _Dot(size: 5),
+          ),
+
+          const Positioned(
+            right: 29,
+            bottom: 28,
+            child: _Dot(size: 6),
           ),
 
           const Positioned(
             right: 12,
-            top: 2,
-            child: _GlowDot(size: 6),
-          ),
-
-          const Positioned(
-            left: 70,
-            top: 5,
-            child: _GlowDot(size: 5),
+            top: 83,
+            child: _Dot(size: 4),
           ),
         ],
       ),
@@ -842,8 +902,12 @@ class _PhoneArtwork extends StatelessWidget {
   }
 }
 
-class _GlowDot extends StatelessWidget {
-  const _GlowDot({
+// =============================================================================
+// DECORATIVE DOT
+// =============================================================================
+
+class _Dot extends StatelessWidget {
+  const _Dot({
     required this.size,
   });
 
@@ -854,20 +918,52 @@ class _GlowDot extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        color: CrescoColors.primary.withValues(
-          alpha: 0.55,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: CrescoColors.primary.withValues(
-              alpha: 0.25,
-            ),
-            blurRadius: 10,
-          ),
-        ],
+        color: CrescoColors.primary,
       ),
     );
   }
+}
+
+// =============================================================================
+// PHONE COUNTRY
+// =============================================================================
+
+class PhoneCountry {
+  const PhoneCountry({
+    required this.name,
+    required this.code,
+    required this.localDigits,
+    required this.flag,
+  });
+
+  final String name;
+  final String code;
+  final int localDigits;
+  final String flag;
+}
+
+// =============================================================================
+// PHONE VERIFICATION DATA
+// =============================================================================
+
+class PhoneVerificationData {
+  const PhoneVerificationData({
+    required this.phoneNumber,
+    this.verificationId,
+    this.confirmationResult,
+    this.resendToken,
+  });
+
+  final String phoneNumber;
+
+  /// Used by native Android/iOS phone authentication.
+  final String? verificationId;
+
+  /// Used by web phone authentication.
+  final ConfirmationResult? confirmationResult;
+
+  /// Used by native Android/iOS for optional SMS resend support.
+  final int? resendToken;
 }

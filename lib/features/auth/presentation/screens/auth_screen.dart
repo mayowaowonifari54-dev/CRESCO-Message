@@ -151,8 +151,8 @@ class _AuthScreenState extends State<AuthScreen>
                       title: 'Continue with Google',
                       subtitle: 'Use your Google account',
                       onTap: () {
-                        _showComingSoon(context);
-                      },
+  context.go('/auth/signup/google');
+},
                     ),
 
                     const SizedBox(height: 26),
@@ -250,15 +250,7 @@ class _AuthScreenState extends State<AuthScreen>
     );
   }
 
-  void _showComingSoon(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Google sign-in will be connected shortly.',
-        ),
-      ),
-    );
-  }
+
 }
 
 // =============================================================================
@@ -339,7 +331,7 @@ class _AuthMethodButton extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text(
+                    Text (
                       subtitle,
                       style: const TextStyle(
                         color: Color(0xFF64748B),

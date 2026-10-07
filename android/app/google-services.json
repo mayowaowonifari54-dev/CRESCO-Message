@@ -12,7 +12,20 @@
           "package_name": "com.example.cresco_message"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1031380882866-6abah36a0u42cj982odl814hj8q844b0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.cresco_message",
+            "certificate_hash": "15cb2b443d9295df8a42fba664c5df4ccc84d360"
+          }
+        },
+        {
+          "client_id": "1031380882866-ooi326t8dpii8bgo5o8ctnmfcnij8c1c.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD-luaLHmtDMNJSowvYwWVVDxP6wW4Xay8"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1031380882866-ooi326t8dpii8bgo5o8ctnmfcnij8c1c.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1031380882866-nj6ibd0esmj8s47upq3jo7dl3jbf506r.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.crescoMessage"
+              }
+            }
+          ]
         }
       }
     }

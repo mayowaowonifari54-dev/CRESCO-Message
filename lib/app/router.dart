@@ -19,6 +19,10 @@ import '../features/auth/presentation/screens/account_setup_screen.dart';
 import '../features/auth/presentation/screens/account_complete_screen.dart';
 import '../features/auth/presentation/screens/phone_verification_screen.dart';
 import '../features/auth/presentation/screens/google_sign_in_screen.dart';
+import '../features/home/presentation/screens/home_screen.dart';
+import '../features/contacts/presentation/screens/contacts_screen.dart';
+import '../features/discover/presentation/screens/discover_screen.dart';
+import '../features/discover/presentation/screens/discover_channel_screen.dart';
 
 /// Central navigation configuration for CRESCO Message.
 ///
@@ -47,6 +51,7 @@ final GoRouter crescoRouter = GoRouter(
         location == '/home' ||
         location == '/chats' ||
         location == '/contacts' ||
+        location.startsWith('/discover') ||
         location == '/emergency' ||
         location == '/profile';
 
@@ -280,21 +285,11 @@ final GoRouter crescoRouter = GoRouter(
     // -------------------------------------------------------------------------
 
     GoRoute(
-      path: '/home',
-      builder: (BuildContext context, GoRouterState state) {
-        return const Scaffold(
-          body: Center(
-            child: Text(
-              'CRESCO Message Home',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        );
-      },
-    ),
+  path: '/home',
+  builder: (BuildContext context, GoRouterState state) {
+    return const HomeScreen();
+  },
+),
 
     GoRoute(
       path: '/chats',
@@ -308,15 +303,37 @@ final GoRouter crescoRouter = GoRouter(
     ),
 
     GoRoute(
-      path: '/contacts',
-      builder: (BuildContext context, GoRouterState state) {
-        return const Scaffold(
-          body: Center(
-            child: Text('Contacts'),
-          ),
-        );
-      },
-    ),
+  path: '/contacts',
+  builder: (BuildContext context, GoRouterState state) {
+    return const ContactsScreen();
+  },
+),
+
+    GoRoute(
+  path: '/discover',
+  builder: (BuildContext context, GoRouterState state) {
+    return const DiscoverScreen();
+  },
+),
+ 
+   GoRoute(
+  path: '/discover/channel/:channelId',
+  builder: (BuildContext context, GoRouterState state) {
+    final channelId = state.pathParameters['channelId'];
+
+    if (channelId == null || channelId.isEmpty) {
+      return const Scaffold(
+        body: Center(
+          child: Text('Discover channel could not be loaded.'),
+        ),
+      );
+    }
+
+    return DiscoverChannelScreen(
+      channelId: channelId,
+    );
+  },
+),
 
     GoRoute(
       path: '/emergency',

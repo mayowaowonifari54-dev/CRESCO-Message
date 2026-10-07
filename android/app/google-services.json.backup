@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1031380882866",
+    "project_id": "cresco-message",
+    "storage_bucket": "cresco-message.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1031380882866:android:9547cdee18d43746f880ab",
+        "android_client_info": {
+          "package_name": "com.example.cresco_message"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-luaLHmtDMNJSowvYwWVVDxP6wW4Xay8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
