@@ -1,0 +1,56 @@
+In lib/app/router.dart:
+
+1. Add imports:
+
+import '../features/chats/presentation/screens/chat_screen.dart';
+import '../features/chats/presentation/screens/chats_screen.dart';
+import '../features/contacts/presentation/contacts_screen.dart';
+
+2. Ensure your main-app route check includes:
+
+location == '/home' ||
+location == '/contacts' ||
+location.startsWith('/chats') ||
+location.startsWith('/discover') ||
+location.startsWith('/safety') ||
+location == '/emergency' ||
+location == '/profile'
+
+3. Replace the existing /chats route with:
+
+GoRoute(
+  path: '/chats',
+  builder: (BuildContext context, GoRouterState state) {
+    return const ChatsScreen();
+  },
+),
+
+4. Add the one-to-one chat route immediately after /chats:
+
+GoRoute(
+  path: '/chats/:contactUid',
+  builder: (BuildContext context, GoRouterState state) {
+    final contactUid = state.pathParameters['contactUid'];
+
+    if (contactUid == null || contactUid.isEmpty) {
+      return const Scaffold(
+        body: Center(
+          child: Text('Chat contact could not be loaded.'),
+        ),
+      );
+    }
+
+    return ChatScreen(contactUid: contactUid);
+  },
+),
+
+5. If you want Contacts to be replaced by this package, point /contacts to:
+
+GoRoute(
+  path: '/contacts',
+  builder: (BuildContext context, GoRouterState state) {
+    return const ContactsScreen();
+  },
+),
+
+Do not create a second /contacts or /chats route. Replace the existing one.

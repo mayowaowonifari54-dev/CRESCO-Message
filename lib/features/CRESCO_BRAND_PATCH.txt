@@ -1,0 +1,34 @@
+# CRESCO brand visibility fix
+
+The existing CrescoBrand is the official brand component and should remain the single source of truth.
+The problem is contrast: a blue CRESCO wordmark becomes difficult to read when it sits directly on a blue line/header.
+
+Do NOT create a second logo.
+
+Recommended fix:
+
+1. Keep the current CrescoBrand exactly as the official component.
+2. Add one optional presentation mode for light surfaces, for example:
+
+CrescoBrand(
+  compact: true,
+  showMotto: false,
+  onLightSurface: true,
+)
+
+3. In that mode:
+   - CRESCO wordmark uses the existing CRESCO blue/gradient.
+   - The Message text uses dark navy/black.
+   - The circular chat-bubble mark keeps the existing CRESCO gradient.
+   - No blue line should run directly through or behind the wordmark.
+
+4. On the existing blue/purple gradient headers, continue using the normal brand mode:
+
+CrescoBrand(
+  compact: true,
+  showMotto: false,
+)
+
+This keeps the official logo identical while giving it the correct contrast for light backgrounds.
+
+If your current CrescoBrand file does not yet have `onLightSurface`, add only that optional parameter and branch the text/icon colors. Do not replace the component with a different logo design.

@@ -3,26 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app/app.dart';
+import 'core/localization/cresco_locale_controller.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Use normal browser paths instead of #/hash routes.
-  //
-  // This is important for Firebase email-link authentication because
-  // Firebase needs to return to a real URL such as:
-  //
-  // /auth/signup/email/verification?apiKey=...&oobCode=...
-  //
-  // instead of:
-  //
-  // /#/auth/signup/email/verification?...
+  // This preserves the URL structure required by Firebase email-link auth.
   usePathUrlStrategy();
 
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Load the user's saved language preference before showing the app.
+  await CrescoLocaleController.instance.initialize();
 
   runApp(const CrescoMessageApp());
 }
