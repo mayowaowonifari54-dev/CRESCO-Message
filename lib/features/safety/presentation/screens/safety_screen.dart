@@ -10,6 +10,16 @@ import '../widgets/trust_indicator.dart';
 class SafetyScreen extends StatelessWidget {
   const SafetyScreen({super.key});
 
+  void _goBack(BuildContext context) {
+    // Preserve the route the user came from whenever GoRouter has history.
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      // Safety can also be opened directly (for example, from a deep link).
+      context.go('/home');
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: SafetyStore.instance,
@@ -26,6 +36,12 @@ class SafetyScreen extends StatelessWidget {
                       delegate: SliverChildListDelegate([
                         Row(
                           children: [
+                            IconButton(
+                              tooltip: 'Back',
+                              onPressed: () => _goBack(context),
+                              icon: const Icon(Icons.arrow_back_rounded),
+                            ),
+                            const SizedBox(width: 4),
                             const Expanded(
                               child: CrescoBrand(
                                 compact: true,
@@ -107,7 +123,7 @@ class SafetyScreen extends StatelessWidget {
                         SafetyStatusCard(
                           title: 'Trust Intelligence',
                           subtitle:
-                              'See trusted, known, unknown and caution signals.',
+                              'Understand why a connection may be allowed, flagged for caution, or restricted.',
                           icon: Icons.verified_user_outlined,
                           onTap: () => _showTrustInfo(context),
                         ),
@@ -240,6 +256,7 @@ class SafetyScreen extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => const SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(22, 8, 22, 28),
@@ -247,16 +264,18 @@ class SafetyScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('How CRESCO Safety works',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+              Text(
+                'How CRESCO Safety works',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              ),
               SizedBox(height: 10),
               Text(
-                'CRESCO combines age and safety settings with relationship, trust and risk signals. The resulting response can allow, warn or restrict interaction.',
+                'CRESCO combines account safety settings with relationship, trust and risk signals. Depending on the situation, an interaction may be allowed, accompanied by a warning, or restricted.',
                 style: TextStyle(height: 1.5),
               ),
               SizedBox(height: 10),
               Text(
-                'Reports and automated signals are safety signals, not automatic proof of wrongdoing.',
+                'Reports and automated signals are indicators to review, not automatic proof of wrongdoing. Safety decisions should be proportional and open to review.',
                 style: TextStyle(height: 1.5),
               ),
             ],
@@ -270,16 +289,24 @@ class SafetyScreen extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Trust Intelligence',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 14),
+              const Text(
+                'Trust Intelligence',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'A privacy-conscious way to understand a connection before deciding how to interact. A label is context, not a verdict.',
+                style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+              ),
+              const SizedBox(height: 16),
               const Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -290,10 +317,45 @@ class SafetyScreen extends StatelessWidget {
                   TrustIndicator(level: TrustLevel.suspicious),
                 ],
               ),
-              const SizedBox(height: 14),
-              Text(
-                'Trust signals help you understand a connection. They do not prove that an account is good or bad.',
-                style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+              const SizedBox(height: 18),
+              _TrustExplanationRow(
+                icon: Icons.check_circle_outline_rounded,
+                title: 'Allow',
+                description:
+                    'Let the interaction continue when no active safety control requires a warning or restriction.',
+                color: Colors.green,
+              ),
+              const SizedBox(height: 12),
+              _TrustExplanationRow(
+                icon: Icons.warning_amber_rounded,
+                title: 'Warn',
+                description:
+                    'Show a clear caution when relevant signals need the user’s attention. The user should be told why a warning appears when that information is available.',
+                color: Colors.orange,
+              ),
+              const SizedBox(height: 12),
+              _TrustExplanationRow(
+                icon: Icons.shield_outlined,
+                title: 'Restrict',
+                description:
+                    'Limit an interaction when a safety rule or user action requires it—for example, when an account has been blocked.',
+                color: Colors.redAccent,
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest
+                      .withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Text(
+                  'Fairness rule: a report by itself does not prove misconduct. CRESCO should avoid public accusations, explain relevant signals where possible, and provide a way to challenge restrictions.',
+                  style: TextStyle(height: 1.45, fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -322,18 +384,22 @@ class SafetyScreen extends StatelessWidget {
                   if (index == 0) {
                     return const Padding(
                       padding: EdgeInsets.only(bottom: 8),
-                      child: Text('Contact safety',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                          )),
+                      child: Text(
+                        'Contact safety',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     );
                   }
                   final contact = contacts[index - 1];
                   return ListTile(
                     leading: CircleAvatar(child: Text(contact.initials)),
-                    title: Text(contact.name,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text(
+                      contact.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(
                       contact.blocked
                           ? 'Blocked'
@@ -388,11 +454,13 @@ class SafetyScreen extends StatelessWidget {
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         if (index == 0) {
-                          return const Text('Submitted reports',
-                              style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w800,
-                              ));
+                          return const Text(
+                            'Submitted reports',
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          );
                         }
                         final report = reports[index - 1];
                         return ListTile(
@@ -410,6 +478,50 @@ class SafetyScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _TrustExplanationRow extends StatelessWidget {
+  const _TrustExplanationRow({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 23),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                description,
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyMedium?.color,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
