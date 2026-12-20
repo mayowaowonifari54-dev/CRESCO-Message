@@ -1,17 +1,34 @@
-# cresco_message
+# CRESCO Message
 
-A new Flutter project.
+CRESCO Message is a privacy-focused messaging application designed to make communication safer and more reliable.
 
-## Getting Started
+The project is currently under active development.
 
-This project is a starting point for a Flutter application.
+## Features
 
-A few resources to get you started if this is your first Flutter project:
+- Text messaging
+- Photo and file sharing
+- Message delivery and read receipts
+- Online presence
+- Contact management
+- Safety controls for blocking and reviewing suspicious contacts
+- Private attachment storage using Supabase
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Tech Stack
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- **Framework:** Flutter
+- **Language:** Dart
+- **Authentication:** Firebase Authentication
+- **Database:** Cloud Firestore
+- **File Storage:** Supabase Storage
+
+## Project Structure
+
+```text
+lib/
+├── core/
+│   └── config/
+├── features/
+│   ├── chat/
+│   └── contacts/
+└── main.dart
